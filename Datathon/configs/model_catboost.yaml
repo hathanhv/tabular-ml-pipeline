@@ -1,0 +1,6 @@
+learning_rate: 0.03
+iterations: 1000
+depth: 6
+l2_leaf_reg: 3
+border_count: 254
+early_stopping_rounds: 50

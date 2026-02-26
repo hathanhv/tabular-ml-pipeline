@@ -1,0 +1,172 @@
+# ============================================================================
+# Cấu hình Kỹ thuật Đặc trưng (Feature Engineering)
+# ============================================================================
+# Người phụ trách: Person 2 (Feature Engineering Lead)
+# ============================================================================
+
+# Biến đổi cơ bản
+basic_transforms:
+  # Biến đổi số học
+  log_transform:
+    enabled: true
+    method: "log1p"  # log1p an toàn hơn (xử lý được số 0)
+    auto_detect: true  # Tự động phát hiện các cột bị lệch (skewed)
+    skew_threshold: 1.0  # Áp dụng log nếu độ lệch > ngưỡng này
+    manual_cols: []  # Hoặc chỉ định thủ công: ["income", "amount"]
+  
+  sqrt_transform:
+    enabled: false  # Thường thì log là đủ
+    auto_detect: false
+    manual_cols: []
+  
+  # Đặc trưng tỷ lệ (mạnh mẽ cho dữ liệu khách hàng!)
+  ratio_features:
+    enabled: true
+    auto_select: true      # NEW: Tu dong chon thong minh
+    n_auto_cols: 10        # NEW: Su dung top 10 cot
+    pairs:
+      # Định dạng: [tử số, mẫu số, tên_mới]
+      # Ví dụ: ["total_spend", "num_transactions", "avg_spend_per_transaction"]
+      # Người số 2 sẽ thêm các cặp dựa trên cột thực tế
+      - []
+  
+  # Chia nhóm (Binning)
+  binning:
+    enabled: true
+    method: "quantile"  # quantile (phân vị), uniform (đều), kmeans
+    n_bins: 5
+    auto_cols: true  # Tự động chia nhóm các cột số
+    manual_config: {}
+      # Ví dụ:
+      # age:
+      #   n_bins: 5
+      #   method: "quantile"
+
+# Mã hóa biến phân loại
+categorical_encoding:
+  # Mã hóa tần suất (nhanh, hiệu quả)
+  frequency:
+    enabled: true
+    normalize: true  # Chia cho tổng số lượng
+    add_suffix: "_freq"
+  
+  # Mã hóa mục tiêu (mạnh nhưng cần CV!)
+  target:
+    enabled: true
+    cv_folds: 10   # UPDATE: Dong bo voi Modeling CV (10-fold) de tranh Leakage
+    smoothing: 10  # Tham số làm mịn
+    add_suffix: "_te"
+    noise: 0.01  # Thêm nhiễu nhỏ để tránh overfit
+  
+  # One-hot encoding (hạn chế sử dụng!)
+  onehot:
+    enabled: false  # Ưu tiên frequency/target encoding
+    max_categories: 10  # Chỉ dùng nếu số lượng danh mục < ngưỡng này
+    drop_first: true
+  
+  # Label encoding (cho các mô hình cây)
+  label:
+    enabled: false  # LightGBM/CatBoost có thể xử lý trực tiếp
+    manual_cols: []
+
+# Đặc trưng tổng hợp (cho dữ liệu giao dịch)
+aggregation:
+  enabled: false  # Bật nếu là dữ liệu giao dịch
+  group_by: "customer_id"  # Gom nhóm theo cột này
+  strategy: "broadcast"    # NEW: "broadcast" (giữ nguyên số dòng) hoặc "reduce" (gộp về 1 dòng)
+  
+  # "broadcast": Giữ nguyen cac dong giao dich, them thong tin khach hang vao tung dong
+  #   -> Dung cho: Du bao muc do giao dich (fraud detection, click prediction)
+  
+  # "reduce": Rut gon ve 1 dong moi khach hang
+  #   -> Dung cho: Du bao muc do khach hang (churn, LTV)
+
+  # Các phép tổng hợp số học
+  numeric_aggs:
+    - "count"
+    - "sum"
+    - "mean"
+    - "std"
+    - "min"
+    - "max"
+    - "median"
+  
+  # Đặc trưng thời gian (nếu có cột thời gian)
+  time_features:
+    enabled: false
+    recency: true  # Số ngày kể từ giao dịch cuối
+    frequency: true  # Số lượng giao dịch
+    monetary: true  # Tổng tiền (phân tích RFM)
+    trend: false  # Xu hướng số tiền giao dịch
+
+# Đặc trưng tương tác
+interactions:
+  enabled: false  # Chỉ bật nếu hữu ích
+  max_interactions: 5
+  method: "multiply"  # multiply (nhân), add (cộng), subtract (trừ), divide (chia)
+  auto_select: false  # Tự động chọn các cặp quan trọng
+  manual_pairs: []
+    # Ví dụ: [["age", "income"], ["tenure", "monthly_charges"]]
+
+# Lựa chọn đặc trưng
+feature_selection:
+  enabled: false  # Bật sau khi đã tạo đặc trưng sơ bộ
+  method: "importance"  # importance, correlation, variance
+  
+  # Loại bỏ đặc trưng có phương sai thấp
+  variance_threshold: 0.01
+  
+  # Loại bỏ đặc trưng tương quan cao
+  correlation_threshold: 0.95
+  
+  # Giữ lại Top K đặc trưng quan trọng nhất
+  top_k: null  # null = giữ tất cả, hoặc chỉ định số lượng
+
+# Đặc trưng nâng cao (tùy chọn)
+advanced:
+  # Đặc trưng đa thức
+  polynomial:
+    enabled: false
+    degree: 2
+    interaction_only: true
+  
+  # PCA (Giảm chiều dữ liệu)
+  pca:
+    enabled: false
+    n_components: 0.95  # Giữ lại 95% phương sai
+  
+  # Đặc trưng phân cụm
+  clustering:
+    enabled: false
+    n_clusters: 5
+    method: "kmeans"  # kmeans, dbscan
+
+# Chiến lược kỹ thuật đặc trưng
+strategy:
+  # Giai đoạn 1: Đặc trưng cơ bản (nhanh)
+  phase1:
+    - "basic_transforms"
+    - "categorical_frequency"
+  
+  # Giai đoạn 2: Đặc trưng nâng cao (nếu còn thời gian)
+  phase2:
+    - "categorical_target"
+    - "aggregation"
+    - "interactions"
+  
+  # Giai đoạn 3: Lựa chọn đặc trưng (tối ưu hóa)
+  phase3:
+    - "feature_selection"
+
+# Kiểm tra hợp lệ (Validation)
+validation:
+  check_leakage: true # Kiểm tra rò rỉ dữ liệu
+  check_distribution_shift: true # Kiểm tra thay đổi phân phối
+  check_missing: true # Kiểm tra giá trị thiếu
+  check_infinite: true # Kiểm tra giá trị vô cùng
+
+# Đầu ra
+output:
+  save_feature_importance: true
+  save_feature_stats: true
+  compression: "snappy"  # Cho định dạng parquet

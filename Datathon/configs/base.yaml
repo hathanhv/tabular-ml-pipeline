@@ -1,0 +1,159 @@
+# Duong dan thu muc va tap tin
+paths:
+  # Du lieu tho tu Ban to chuc (Khong thay doi noi dung cac file nay)
+  raw_train: "data/raw/train.csv"
+  raw_test: "data/raw/test.csv"
+  raw_submission: "data/raw/sample_submission.csv"
+  
+  # Du lieu da qua xu ly (Dau ra cua qua trinh lam sach du lieu)
+  processed_train: "data/processed/train_clean.parquet"
+  processed_test: "data/processed/test_clean.parquet"
+  column_info: "data/processed/column_info.json"
+  
+  # Dac trung du lieu (Dau ra cua qua trinh tao dac trung)
+  features_train: "data/features/train_features.parquet"
+  features_test: "data/features/test_features.parquet"
+  feature_info: "data/features/feature_info.json"
+  
+  # Thu muc luu tru ket qua
+  models_dir: "outputs/models"
+  predictions_dir: "outputs/predictions"
+  submissions_dir: "outputs/submissions"
+  reports_dir: "outputs/reports"
+
+# Cau hinh cac cot du lieu (Can cap nhat ngay khi co du lieu thi)
+columns:
+  # Cac cot dinh danh (Se duoc loai bo khoi tap dac trung khi huan luyen)
+  id_cols:
+    - "customer_id"
+  
+  # Cot muc tieu (Bien can du bao)
+  target_col: "target"
+  
+  # Cot thoi gian (Neu co - quan trong de phan chia du lieu va tranh ro ri)
+  time_col: null  # Vi du: "date", "timestamp"
+  
+  # Ep kieu du lieu phan loai (Categorical)
+  force_categorical: []
+  
+  # Ep kieu du lieu so (Numeric)
+  force_numeric: []
+
+# Cau hinh loai bai toan huan luyen
+task:
+  type: "classification"  # "classification" (phan loai) hoac "regression" (hoi quy)
+  num_classes: 2  # 2 cho nhi phan, >2 cho phan loai da lop
+  
+  # Chi so danh gia (Cap nhat theo yeu cau cua Ban to chuc)
+  metric: "auc"  # Cac lua chon: auc, f1, logloss, accuracy, recall, precision
+  
+  # Xu ly mat can bang du lieu
+  handle_imbalance: true
+  imbalance_threshold: 0.2  # Flag mat can bang neu ty le lop thieu so < nguong nay
+
+# Cau hinh tien xu ly du lieu
+data_processing:
+  # Toi uu hoa kieu du lieu de tiet kiem bo nho
+  optimize_dtypes: true
+  
+  # Nguong xac dinh cot so
+  numeric_threshold: 0.95
+  
+  # Xu ly gia tri ngoai lai (Outliers)
+  outlier_method: "iqr"  # Lua chon: "iqr", "percentile", "none"
+  outlier_clip: true  # Cat tia gia tri ngoai lai hay chi danh dau
+  outlier_percentile_lower: 0.01
+  outlier_percentile_upper: 0.99
+  outlier_iqr_multiplier: 3
+  outlier_max_clip_pct: 1.0  # Chi thuc hien cat tia neu ty le outliers < 1%
+  
+  # Xu ly cac dong trung lap
+  remove_duplicates: true
+  check_id_duplicates: true
+  
+  # Xu ly cac cot co gia tri khong doi
+  remove_constant_cols: true
+  constant_threshold: 1  # Loai bo neu chi co 1 gia tri duy nhat
+  
+  # Phat hien cot co do bien thien nhan qua cao
+  high_cardinality_threshold: 100
+  
+  # Kiem tra tinh linh hoat va hop le
+  check_missing: true
+  check_infinite: true
+  check_leakage: true
+
+# Cau hinh tao dac trung (Feature Engineering)
+feature_engineering:
+  # Bien doi co ban
+  basic:
+    log_transform: true
+    log_cols: "auto"
+    ratio_features: true
+    binning: true
+    bin_method: "quantile"
+    n_bins: 5
+  
+  # Ma hoa bien phan loai
+  categorical:
+    frequency_encoding: true
+    target_encoding: true
+    target_encoding_cv: 5
+    target_encoding_smoothing: 10
+  
+  # Tong hop (Cuc ky quan trong cho du lieu dang chuoi thoi gian/giao dich)
+  aggregation:
+    enabled: false
+    group_by: "customer_id"
+    agg_functions:
+      - "count"
+      - "sum"
+      - "mean"
+      - "std"
+      - "min"
+      - "max"
+      - "last"
+    time_features: false
+
+# Cau hinh kiem tra cheo (Cross-validation)
+cv:
+  method: "stratified_kfold"  # Lua chon: stratified_kfold, group_kfold, time_split
+  n_splits: 5
+  shuffle: true
+  random_state: 42
+  
+  # Dung cho group_kfold
+  group_col: null
+  
+  # Dung cho time_split
+  time_col: null
+
+# Cau hinh chung cho toan bo he thong
+general:
+  random_state: 42
+  n_jobs: -1  # Su dung toi da suc manh CPU
+  verbose: 1
+  
+  # Toi uu bo nho RAM
+  reduce_memory: true
+  
+  # Muc do hien thi thong bao (Logging)
+  log_level: "INFO"
+
+# Thong tin doi thi va cuoc thi
+competition:
+  team_name: "Forecast Force"
+  competition_name: "Datathon 2025"
+  track: "demand"
+  
+  # Moc thoi gian du kien
+  start_time: "2026-01-17 10:00:00"
+  end_time: "2026-01-18 10:00:00"
+
+# Cau hinh Docker de nop bai
+docker:
+  base_image: "python:3.11-slim"
+  requirements_file: "requirements.txt"
+  entrypoint: "scripts/run_full_pipeline.py"
+
+# Module này để khai báo package data trong dự án Datathon và import các lớp và hàm cần thiết từ các module con bên trong thư mục data.
